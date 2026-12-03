@@ -1,0 +1,11 @@
+{
+    "name": "Lulu.UvcCamera.Samples.CameraPreview",
+    "rootNamespace": "Lulu.UvcCamera.Samples",
+    "references": ["Lulu.UvcCamera"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "autoReferenced": true,
+    "defineConstraints": ["UVCCAM_ENABLED"],
+    "noEngineReferences": false
+}

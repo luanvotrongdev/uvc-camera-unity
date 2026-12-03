@@ -1,0 +1,8 @@
+{
+  "name": "Lulu.UvcCamera.BuildFilter",
+  "rootNamespace": "Lulu.UvcCamera.BuildFilter",
+  "references": [],
+  "includePlatforms": ["Editor"],
+  "allowUnsafeCode": false,
+  "autoReferenced": false
+}

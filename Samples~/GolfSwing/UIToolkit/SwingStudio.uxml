@@ -1,0 +1,80 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="SwingStudio.uss" />
+    <ui:VisualElement name="studio" class="studio">
+        <ui:VisualElement name="topbar" class="topbar">
+            <ui:Label text="Golf Swing Studio" class="title" />
+            <ui:Button name="tab-live" text="Live" class="tab" />
+            <ui:Button name="tab-replay" text="Replay" class="tab" />
+            <ui:Button name="tab-setup" text="Setup" class="tab" />
+            <ui:Label name="message" class="message" />
+        </ui:VisualElement>
+
+        <!-- Live: every camera, the impact button, the recorder state -->
+        <ui:VisualElement name="screen-live" class="screen">
+            <ui:VisualElement name="live-grid" class="grid" />
+            <ui:VisualElement class="bottombar">
+                <ui:Label name="recorder-state" class="banner" />
+                <ui:VisualElement name="last-swing" class="last-swing">
+                    <ui:VisualElement name="last-swing-thumb" class="thumb" />
+                    <ui:Label name="last-swing-label" text="Last swing" class="caption" />
+                </ui:VisualElement>
+                <ui:Button name="impact" text="IMPACT" class="impact" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Replay: the saved swing from every camera, a timeline and the swing list -->
+        <ui:VisualElement name="screen-replay" class="screen">
+            <ui:VisualElement class="replay-body">
+                <ui:VisualElement name="replay-grid" class="grid" />
+                <ui:VisualElement class="swing-panel">
+                    <ui:Label text="Swings" class="section" />
+                    <ui:ScrollView name="swing-list" class="swing-list" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="transport">
+                <ui:Button name="frame-back" text="&lt; Frame" class="transport-button" />
+                <ui:Button name="play" text="Play" class="transport-button play" />
+                <ui:Button name="frame-forward" text="Frame &gt;" class="transport-button" />
+                <ui:Button name="to-impact" text="Impact" class="transport-button" />
+                <ui:VisualElement name="timeline-host" class="timeline-host" />
+                <ui:Label name="time" class="time" />
+                <ui:VisualElement name="speeds" class="speeds" />
+                <ui:Toggle name="loop" label="Loop" class="loop" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Setup: cameras, recording window, sync calibration -->
+        <ui:VisualElement name="screen-setup" class="screen">
+            <ui:ScrollView class="setup-body">
+                <ui:Label text="Cameras" class="section" />
+                <ui:Label text="Give each camera a role. The preview shows what it sees with the settings below." class="hint" />
+                <ui:VisualElement name="camera-rows" class="camera-rows" />
+
+                <ui:Label text="Recording" class="section" />
+                <ui:Slider name="pre-seconds" label="Seconds before impact" low-value="0.5" high-value="10" show-input-field="true" class="setting" />
+                <ui:Slider name="post-seconds" label="Seconds after impact" low-value="0.2" high-value="5" show-input-field="true" class="setting" />
+                <ui:Label name="memory" class="hint" />
+                <ui:SliderInt name="bitrate" label="Video quality (Mbit/s)" low-value="2" high-value="50" show-input-field="true" class="setting" />
+                <ui:Toggle name="auto-replay" label="Replay each swing when it is saved" class="setting" />
+                <ui:DropdownField name="replay-speed" label="Replay speed" class="setting" />
+                <ui:Toggle name="loop-replay" label="Loop the replay" class="setting" />
+                <ui:TextField name="save-folder" label="Save swings to" class="setting" />
+                <ui:IntegerField name="keep-swings" label="Keep the last N swings (0 = all)" class="setting" />
+
+                <ui:VisualElement name="sync-section">
+                <ui:Label text="Sync between cameras" class="section" />
+                <ui:Label text="Point every camera at this screen, then start. The screen flashes for about 20 seconds (Esc stops it)." class="hint" />
+                <ui:VisualElement class="row">
+                    <ui:Button name="sync-start" text="Calibrate sync" />
+                    <ui:Button name="sync-apply" text="Apply offsets" />
+                    <ui:Label name="sync-status" class="hint" />
+                </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:VisualElement class="footer">
+                <ui:Button name="setup-cancel" text="Cancel" />
+                <ui:Button name="setup-save" text="Save" class="primary" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

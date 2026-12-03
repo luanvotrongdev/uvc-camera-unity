@@ -1,0 +1,502 @@
+/* Golf Swing Studio, UI Toolkit front-end. Dark, high-contrast: it runs next to a hitting bay. */
+
+.studio {
+    flex-grow: 1;
+    background-color: rgb(18, 20, 24);
+    color: rgb(230, 232, 236);
+    font-size: 16px;
+}
+
+/* Controls on the dark background. Declared before the specific classes below, which win
+   at equal specificity because they come later. */
+.unity-button {
+    background-color: rgb(40, 44, 52);
+    color: rgb(230, 232, 236);
+    border-width: 0;
+    border-radius: 6px;
+}
+
+.unity-button:hover {
+    background-color: rgb(52, 57, 67);
+}
+
+.unity-button:disabled {
+    color: rgb(110, 116, 126);
+}
+
+.unity-base-text-field__input,
+.unity-base-popup-field__input {
+    background-color: rgb(40, 44, 52);
+    color: rgb(230, 232, 236);
+    border-color: rgb(70, 76, 88);
+}
+
+.unity-base-field__label {
+    color: rgb(210, 214, 222);
+    min-width: 260px;
+}
+
+.topbar {
+    flex-direction: row;
+    align-items: center;
+    height: 52px;
+    padding: 0 12px;
+    background-color: rgb(28, 31, 37);
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(48, 52, 60);
+}
+
+.title {
+    -unity-font-style: bold;
+    font-size: 20px;
+    margin-right: 24px;
+}
+
+.tab {
+    height: 36px;
+    min-width: 96px;
+    margin: 0 4px;
+    background-color: rgb(40, 44, 52);
+    border-width: 0;
+    border-radius: 6px;
+    color: rgb(200, 204, 212);
+}
+
+.tab--selected {
+    background-color: rgb(46, 125, 80);
+    color: rgb(255, 255, 255);
+}
+
+.message {
+    flex-grow: 1;
+    -unity-text-align: middle-right;
+    color: rgb(160, 166, 176);
+}
+
+.screen {
+    flex-grow: 1;
+    display: none;
+}
+
+.screen--visible {
+    display: flex;
+}
+
+/* Camera grid: one to three tiles side by side */
+.grid {
+    flex-grow: 1;
+    flex-direction: row;
+    padding: 8px;
+}
+
+.tile {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 4px;
+    background-color: rgb(0, 0, 0);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.tile-image {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.tile-label {
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    padding: 2px 8px;
+    background-color: rgba(0, 0, 0, 0.6);
+    border-radius: 4px;
+    -unity-font-style: bold;
+}
+
+.tile-status {
+    position: absolute;
+    right: 8px;
+    top: 6px;
+    padding: 2px 8px;
+    background-color: rgba(0, 0, 0, 0.6);
+    border-radius: 4px;
+    font-size: 13px;
+    color: rgb(170, 220, 180);
+}
+
+.tile-action {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    height: 32px;
+    padding: 0 12px;
+    background-color: rgba(0, 0, 0, 0.65);
+    font-size: 14px;
+}
+
+.tile-action:hover {
+    background-color: rgba(46, 125, 80, 0.9);
+}
+
+.tile-empty {
+    flex-grow: 1;
+    -unity-text-align: middle-center;
+    color: rgb(140, 146, 156);
+}
+
+.bottombar {
+    flex-direction: row;
+    align-items: center;
+    height: 112px;
+    padding: 8px 16px;
+    background-color: rgb(28, 31, 37);
+}
+
+.banner {
+    flex-grow: 1;
+    font-size: 20px;
+}
+
+.impact {
+    width: 260px;
+    height: 88px;
+    font-size: 30px;
+    -unity-font-style: bold;
+    background-color: rgb(200, 60, 50);
+    color: rgb(255, 255, 255);
+    border-width: 0;
+    border-radius: 10px;
+}
+
+.impact:hover {
+    background-color: rgb(225, 75, 62);
+}
+
+.impact:disabled {
+    background-color: rgb(90, 50, 48);
+}
+
+.last-swing {
+    flex-direction: row;
+    align-items: center;
+    margin-right: 16px;
+}
+
+.thumb {
+    width: 128px;
+    height: 72px;
+    background-color: rgb(0, 0, 0);
+    border-radius: 4px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.caption {
+    margin-left: 8px;
+    color: rgb(170, 176, 186);
+}
+
+/* Replay */
+.replay-body {
+    flex-grow: 1;
+    flex-direction: row;
+}
+
+.swing-panel {
+    width: 300px;
+    padding: 8px;
+    background-color: rgb(24, 27, 32);
+}
+
+.swing-list {
+    flex-grow: 1;
+}
+
+.swing-item {
+    flex-direction: row;
+    align-items: center;
+    padding: 6px;
+    margin-bottom: 4px;
+    border-radius: 6px;
+    background-color: rgb(34, 38, 45);
+}
+
+.swing-item--selected {
+    background-color: rgb(46, 90, 66);
+}
+
+.swing-item .thumb {
+    width: 96px;
+    height: 54px;
+}
+
+.swing-item-label {
+    flex-grow: 1;
+    margin-left: 8px;
+    white-space: normal;
+}
+
+.swing-item-delete {
+    width: 32px;
+    height: 32px;
+    border-width: 0;
+    background-color: rgb(70, 40, 40);
+}
+
+.transport {
+    flex-direction: row;
+    align-items: center;
+    height: 72px;
+    padding: 8px 12px;
+    background-color: rgb(28, 31, 37);
+}
+
+.transport-button {
+    height: 44px;
+    min-width: 88px;
+    margin-right: 6px;
+}
+
+.play {
+    min-width: 110px;
+    -unity-font-style: bold;
+}
+
+.timeline-host {
+    flex-grow: 1;
+    margin: 0 12px;
+    height: 44px;
+    justify-content: center;
+}
+
+.timeline-slider {
+    margin: 0;
+}
+
+.impact-marker {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    width: 3px;
+    margin-left: -1px;
+    background-color: rgb(225, 75, 62);
+}
+
+.time {
+    width: 96px;
+    -unity-text-align: middle-right;
+    margin-right: 12px;
+}
+
+.speeds {
+    flex-direction: row;
+}
+
+.speed {
+    min-width: 54px;
+    height: 36px;
+    margin-right: 2px;
+}
+
+.speed--selected {
+    background-color: rgb(46, 125, 80);
+    color: rgb(255, 255, 255);
+}
+
+.loop {
+    margin-left: 12px;
+}
+
+/* Setup */
+.setup-body {
+    flex-grow: 1;
+    padding: 12px 24px;
+}
+
+.section {
+    font-size: 19px;
+    -unity-font-style: bold;
+    margin: 16px 0 6px 0;
+}
+
+.hint {
+    color: rgb(160, 166, 176);
+    white-space: normal;
+    margin-bottom: 6px;
+}
+
+.warning {
+    color: rgb(240, 170, 80);
+}
+
+.camera-rows {
+    flex-direction: column;
+}
+
+.camera-row {
+    flex-direction: row;
+    align-items: center;
+    padding: 8px;
+    margin-bottom: 8px;
+    border-radius: 6px;
+    background-color: rgb(30, 33, 40);
+}
+
+.camera-row .tile {
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-basis: auto;
+    width: 256px;
+    height: 144px;
+}
+
+.camera-info {
+    width: 300px;
+    margin: 0 12px;
+}
+
+.camera-name {
+    -unity-font-style: bold;
+}
+
+.camera-fields {
+    flex-grow: 1;
+    max-width: 620px;
+}
+
+.camera-fields .unity-base-field__label {
+    min-width: 110px;
+}
+
+.setting {
+    max-width: 760px;
+}
+
+.row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.footer {
+    flex-direction: row;
+    justify-content: flex-end;
+    padding: 10px 24px;
+    background-color: rgb(28, 31, 37);
+}
+
+.footer Button {
+    min-width: 120px;
+    height: 40px;
+}
+
+.primary {
+    background-color: rgb(46, 125, 80);
+    color: rgb(255, 255, 255);
+}
+
+.loop .unity-base-field__label,
+.transport .unity-base-field__label {
+    min-width: 0;
+    margin-right: 6px;
+}
+
+/* Phones and tablets (SwingPlatform.TouchScale): 56 units are 44 points, the smallest
+   comfortable touch target, and the screen is fewer units wide. */
+.studio--touch .topbar {
+    height: 64px;
+}
+
+/* The screen in the middle gives way, never the bars. */
+.studio--touch .topbar,
+.studio--touch .bottombar,
+.studio--touch .transport,
+.studio--touch .footer {
+    flex-shrink: 0;
+}
+
+.studio--touch .screen,
+.studio--touch .setup-body,
+.studio--touch .replay-body,
+.studio--touch .grid {
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+.studio--touch .title {
+    display: none;
+}
+
+.studio--touch .tab,
+.studio--touch .transport-button,
+.studio--touch .speed,
+.studio--touch .tile-action,
+.studio--touch .footer Button,
+.studio--touch .row Button {
+    height: 56px;
+}
+
+.studio--touch .transport-button {
+    min-width: 72px;
+}
+
+.studio--touch .time {
+    width: 76px;
+    margin-right: 6px;
+}
+
+.studio--touch .speed {
+    min-width: 50px;
+}
+
+.studio--touch .swing-panel {
+    width: 250px;
+}
+
+.studio--touch .swing-item-delete {
+    width: 56px;
+    height: 56px;
+}
+
+.studio--touch .bottombar {
+    height: 100px;
+}
+
+.studio--touch .impact {
+    width: 200px;
+    height: 80px;
+}
+
+.studio--touch .setting,
+.studio--touch .camera-fields .unity-base-field {
+    min-height: 56px;
+    max-width: none;
+}
+
+.studio--touch .unity-base-field__label {
+    min-width: 170px;
+}
+
+.studio--touch .camera-fields .unity-base-field__label {
+    min-width: 90px;
+}
+
+.studio--touch .camera-row {
+    flex-wrap: wrap;
+}
+
+.studio--touch .camera-row .tile {
+    width: 224px;
+    height: 126px;
+}
+
+.studio--touch .camera-info {
+    width: 190px;
+}
+
+.studio--touch .camera-fields {
+    min-width: 300px;
+}

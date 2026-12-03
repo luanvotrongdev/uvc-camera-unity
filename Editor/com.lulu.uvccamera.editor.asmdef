@@ -1,0 +1,9 @@
+{
+  "name": "Lulu.UvcCamera.Editor",
+  "rootNamespace": "Lulu.UvcCamera.Editor",
+  "references": ["Lulu.UvcCamera"],
+  "includePlatforms": ["Editor"],
+  "allowUnsafeCode": false,
+  "autoReferenced": true,
+  "defineConstraints": ["UVCCAM_ENABLED"]
+}

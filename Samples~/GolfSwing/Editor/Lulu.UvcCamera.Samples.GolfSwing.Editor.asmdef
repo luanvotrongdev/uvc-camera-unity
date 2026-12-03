@@ -1,0 +1,20 @@
+{
+    "name": "Lulu.UvcCamera.Samples.GolfSwing.Editor",
+    "rootNamespace": "Lulu.UvcCamera.Samples.GolfSwing.Editor",
+    "references": [
+        "Lulu.UvcCamera",
+        "Lulu.UvcCamera.Samples.GolfSwing",
+        "Lulu.UvcCamera.Samples.GolfSwing.UIToolkit",
+        "Lulu.UvcCamera.Samples.GolfSwing.UGUI",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "autoReferenced": false,
+    "defineConstraints": ["UVCCAM_ENABLED"],
+    "versionDefines": [
+        { "name": "com.unity.ugui", "expression": "1.0.0", "define": "UVCCAM_UGUI" }
+    ],
+    "noEngineReferences": false
+}

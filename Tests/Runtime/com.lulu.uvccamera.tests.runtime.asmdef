@@ -1,0 +1,10 @@
+{
+  "name": "Lulu.UvcCamera.Tests.Runtime",
+  "references": ["Lulu.UvcCamera", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "includePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS", "UVCCAM_ENABLED"]
+}

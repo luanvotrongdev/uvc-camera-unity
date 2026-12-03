@@ -1,0 +1,14 @@
+{
+    "name": "Lulu.UvcCamera.Samples.GolfSwing.UGUI",
+    "rootNamespace": "Lulu.UvcCamera.Samples.GolfSwing",
+    "references": ["Lulu.UvcCamera", "Lulu.UvcCamera.Samples.GolfSwing", "UnityEngine.UI"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "autoReferenced": true,
+    "defineConstraints": ["UVCCAM_UGUI", "UVCCAM_ENABLED"],
+    "versionDefines": [
+        { "name": "com.unity.ugui", "expression": "1.0.0", "define": "UVCCAM_UGUI" }
+    ],
+    "noEngineReferences": false
+}

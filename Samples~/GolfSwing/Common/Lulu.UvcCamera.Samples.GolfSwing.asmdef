@@ -1,0 +1,11 @@
+{
+    "name": "Lulu.UvcCamera.Samples.GolfSwing",
+    "rootNamespace": "Lulu.UvcCamera.Samples.GolfSwing",
+    "references": ["Lulu.UvcCamera"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "autoReferenced": true,
+    "defineConstraints": ["UVCCAM_ENABLED"],
+    "noEngineReferences": false
+}

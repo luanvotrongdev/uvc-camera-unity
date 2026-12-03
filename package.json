@@ -1,0 +1,33 @@
+{
+  "name": "com.lulu.uvccamera",
+  "version": "1.1.0",
+  "displayName": "UVC Camera (Windows, iOS)",
+  "description": "Low-overhead, thread-safe frame delivery from up to 3 UVC cameras on Windows via Media Foundation, and from the built-in front camera on iOS via AVFoundation.",
+  "unity": "2022.3",
+  "keywords": [
+    "camera",
+    "uvc",
+    "webcam",
+    "media foundation",
+    "windows",
+    "ios",
+    "avfoundation",
+    "native"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "Lulu"
+  },
+  "samples": [
+    {
+      "displayName": "Camera Preview",
+      "description": "Opens one camera and shows it full screen with live stats, through UvcCameraTexture.",
+      "path": "Samples~/CameraPreview"
+    },
+    {
+      "displayName": "Golf Swing Studio",
+      "description": "Live view from up to 3 cameras, an impact button that saves the seconds before and after it as one H.264 MP4 per camera, synced multi-camera replay with slow motion and frame stepping, and a setup screen. Two scenes over the same components: UI Toolkit and uGUI. Needs the Video and UI Toolkit modules (and com.unity.ugui for the uGUI scene).",
+      "path": "Samples~/GolfSwing"
+    }
+  ]
+}

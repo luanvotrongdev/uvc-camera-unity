@@ -1,0 +1,11 @@
+{
+  "name": "Lulu.UvcCamera",
+  "rootNamespace": "Lulu.UvcCamera",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "autoReferenced": true,
+  "defineConstraints": ["UVCCAM_ENABLED"],
+  "noEngineReferences": false
+}
