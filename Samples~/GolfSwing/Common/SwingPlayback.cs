@@ -6,34 +6,49 @@ using UnityEngine.Video;
 
 namespace Lulu.UvcCamera.Samples.GolfSwing
 {
+    /// <summary>One video file of the swing being replayed, in its own VideoPlayer.</summary>
+    internal sealed class SwingPlaybackTrack
+    {
+        public VideoPlayer Player;
+        public RenderTexture Texture;  // the whole decoded frame
+        public bool Prepared;
+        public bool Seeking;
+        public float SeekStartedAt;
+        public double LastSeekTarget = double.NaN;
+        public SwingClipCamera Camera;  // the first camera in the file: rate and offsets
+        public string Path;
+        public readonly List<SwingPlaybackView> Views = new List<SwingPlaybackView>();
+
+        public double Offset => Camera.firstFrameOffsetSeconds;
+        public double Length => Player != null && Player.length > 0 ? Player.length : Camera.lastFrameOffsetSeconds - Offset;
+    }
+
     /// <summary>One camera of the swing being replayed.</summary>
     public sealed class SwingPlaybackView
     {
-        internal VideoPlayer Player;
-        internal bool Prepared;
-        internal bool Seeking;
-        internal float SeekStartedAt;
-        internal double LastSeekTarget = double.NaN;
+        internal SwingPlaybackTrack Track;
 
         public SwingClipCamera Camera { get; internal set; }
-        /// <summary>The camera's MP4.</summary>
-        public string Path { get; internal set; }
-        /// <summary>Where the decoded frames go. Black until the first frame is shown.</summary>
+        /// <summary>The MP4 the camera is in (the stitched video for a stitched swing).</summary>
+        public string Path => Track.Path;
+        /// <summary>Where the camera's frames go. Black until the first frame is shown.</summary>
         public RenderTexture Texture { get; internal set; }
         public string RoleName => Camera.RoleName;
         public bool Mirror => Camera.mirror;
         public int Rotation => Camera.rotation;
         /// <summary>The file's time 0 on the swing's timeline.</summary>
-        public double Offset => Camera.firstFrameOffsetSeconds;
-        public double Length => Player != null && Player.length > 0 ? Player.length : Camera.lastFrameOffsetSeconds - Offset;
+        public double Offset => Track.Offset;
+        public double Length => Track.Length;
         public string Error { get; internal set; }
     }
 
     /// <summary>
     /// Replays a saved swing from every camera on one timeline (seconds from the swing's start;
-    /// the impact is at <see cref="ImpactTime"/>). Each camera's MP4 plays in its own
+    /// the impact is at <see cref="ImpactTime"/>). Each MP4 plays in its own
     /// <see cref="VideoPlayer"/>, placed at its <see cref="SwingClipCamera.firstFrameOffsetSeconds"/>,
-    /// so frames captured at the same moment show together.
+    /// so frames captured at the same moment show together. A stitched swing is one MP4 with
+    /// every camera in a 2x2 grid: one player decodes it, and each camera's cell is copied
+    /// into that camera's own texture every frame.
     /// <para>
     /// The timeline clock leads; players follow it. At ½× and faster they play natively and
     /// are re-seeked when they drift more than two frames. Slower than ½×, and while paused or
@@ -46,6 +61,7 @@ namespace Lulu.UvcCamera.Samples.GolfSwing
         private const float NativeSpeedThreshold = 0.5f;
         private const float SeekTimeout = 0.5f;
 
+        private readonly List<SwingPlaybackTrack> _tracks = new List<SwingPlaybackTrack>();
         private readonly List<SwingPlaybackView> _views = new List<SwingPlaybackView>();
         private double _time;
         private bool _playing;
@@ -55,7 +71,7 @@ namespace Lulu.UvcCamera.Samples.GolfSwing
         public SwingClipInfo Clip { get; private set; }
         public IReadOnlyList<SwingPlaybackView> Views => _views;
 
-        /// <summary>Every camera is prepared (or failed and was dropped).</summary>
+        /// <summary>Every file is prepared (or failed and was dropped).</summary>
         public bool IsReady { get; private set; }
 
         /// <summary>Raised once the loaded swing can be shown.</summary>
@@ -89,67 +105,104 @@ namespace Lulu.UvcCamera.Samples.GolfSwing
             _time = 0;
             double duration = clip.DurationSeconds;
             int maxFps = 1;
+            var byFile = new Dictionary<string, SwingPlaybackTrack>(StringComparer.OrdinalIgnoreCase);
             foreach (var cam in clip.cameras)
             {
                 string path = clip.PathOf(cam);
-                if (!File.Exists(path))
+                if (!byFile.TryGetValue(path, out var track))
                 {
-                    Error?.Invoke($"{cam.RoleName}: {cam.file} is missing");
-                    continue;
+                    if (!File.Exists(path))
+                    {
+                        Error?.Invoke($"{cam.RoleName}: {cam.file} is missing");
+                        continue;
+                    }
+                    track = CreateTrack(cam, path);
+                    byFile[path] = track;
+                    _tracks.Add(track);
+                    duration = Math.Max(duration, cam.lastFrameOffsetSeconds + 1.0 / Math.Max(1, cam.fps));
                 }
-                var go = new GameObject($"Replay {cam.RoleName}") { hideFlags = HideFlags.DontSave };
-                go.transform.SetParent(transform, false);
-                var rt = new RenderTexture(Mathf.Max(2, cam.width), Mathf.Max(2, cam.height), 0, RenderTextureFormat.ARGB32)
+                var view = new SwingPlaybackView { Camera = cam, Track = track, Texture = track.Texture };
+                if (cam.stitched)
                 {
-                    name = $"Replay {cam.RoleName}",
-                    hideFlags = HideFlags.HideAndDontSave,
-                };
-                rt.Create();
-                var vp = go.AddComponent<VideoPlayer>();
-                vp.playOnAwake = false;
-                vp.source = VideoSource.Url;
-                vp.url = SwingPlatform.VideoUrl(path);
-                vp.renderMode = VideoRenderMode.RenderTexture;
-                vp.targetTexture = rt;
-                vp.audioOutputMode = VideoAudioOutputMode.None;
-                vp.isLooping = false;
-                vp.skipOnDrop = true;
-                vp.waitForFirstFrame = true;
-                var view = new SwingPlaybackView { Camera = cam, Texture = rt, Player = vp, Path = path };
-                vp.prepareCompleted += p => OnPrepared(view);
-                vp.seekCompleted += p => view.Seeking = false;
-                vp.errorReceived += (p, message) => OnPlayerError(view, message);
+                    view.Texture = NewTexture(cam.width / 2, cam.height / 2, $"Replay {cam.RoleName}");
+                }
+                track.Views.Add(view);
                 _views.Add(view);
                 maxFps = Math.Max(maxFps, cam.fps);
-                duration = Math.Max(duration, cam.lastFrameOffsetSeconds + 1.0 / Math.Max(1, cam.fps));
-                vp.Prepare();
             }
             Duration = duration;
             FrameStep = 1.0 / maxFps;
+            foreach (var t in _tracks) t.Player.Prepare();
             if (_views.Count == 0) Error?.Invoke("this swing has no playable camera file");
+        }
+
+        private SwingPlaybackTrack CreateTrack(SwingClipCamera cam, string path)
+        {
+            string name = cam.stitched ? "stitched" : cam.RoleName;
+            var go = new GameObject($"Replay {name}") { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(transform, false);
+            var vp = go.AddComponent<VideoPlayer>();
+            var track = new SwingPlaybackTrack
+            {
+                Camera = cam, Path = path, Player = vp, Texture = NewTexture(cam.width, cam.height, $"Replay {name}"),
+            };
+            vp.playOnAwake = false;
+            vp.source = VideoSource.Url;
+            vp.url = SwingPlatform.VideoUrl(path);
+            vp.renderMode = VideoRenderMode.RenderTexture;
+            vp.targetTexture = track.Texture;
+            vp.audioOutputMode = VideoAudioOutputMode.None;
+            vp.isLooping = false;
+            vp.skipOnDrop = true;
+            vp.waitForFirstFrame = true;
+            vp.prepareCompleted += p => OnPrepared(track);
+            vp.seekCompleted += p => track.Seeking = false;
+            vp.errorReceived += (p, message) => OnPlayerError(track, message);
+            return track;
+        }
+
+        private static RenderTexture NewTexture(int width, int height, string name)
+        {
+            var rt = new RenderTexture(Mathf.Max(2, width), Mathf.Max(2, height), 0, RenderTextureFormat.ARGB32)
+            {
+                name = name,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            rt.Create();
+            return rt;
         }
 
         /// <summary>Stops playback and frees the players and textures.</summary>
         public void Unload()
         {
-            foreach (var v in _views)
-            {
-                if (v.Player != null)
-                {
-                    v.Player.Stop();
-                    Destroy(v.Player.gameObject);
-                }
-                if (v.Texture != null)
-                {
-                    v.Texture.Release();
-                    Destroy(v.Texture);
-                }
-            }
+            foreach (var t in _tracks) DestroyTrack(t);
+            _tracks.Clear();
             _views.Clear();
             Clip = null;
             IsReady = false;
             _readyRaised = false;
             _playing = false;
+        }
+
+        private void DestroyTrack(SwingPlaybackTrack t)
+        {
+            if (t.Player != null)
+            {
+                t.Player.Stop();
+                Destroy(t.Player.gameObject);
+            }
+            foreach (var v in t.Views)
+            {
+                if (v.Texture != t.Texture) Free(v.Texture);
+            }
+            Free(t.Texture);
+        }
+
+        private static void Free(RenderTexture rt)
+        {
+            if (rt == null) return;
+            rt.Release();
+            Destroy(rt);
         }
 
         public void Play()
@@ -175,7 +228,7 @@ namespace Lulu.UvcCamera.Samples.GolfSwing
         public void Seek(double seconds)
         {
             _time = Math.Max(0, Math.Min(Duration, seconds));
-            foreach (var v in _views) v.LastSeekTarget = double.NaN;  // seek now, even when playing
+            foreach (var t in _tracks) t.LastSeekTarget = double.NaN;  // seek now, even when playing
         }
 
         /// <summary>Pauses and moves one frame forward (+1) or back (-1).</summary>
@@ -193,35 +246,32 @@ namespace Lulu.UvcCamera.Samples.GolfSwing
 
         private void Snap() => _time = Math.Round(_time / FrameStep) * FrameStep;
 
-        private void OnPrepared(SwingPlaybackView view)
+        private void OnPrepared(SwingPlaybackTrack track)
         {
-            view.Prepared = true;
+            track.Prepared = true;
             CheckReady();
         }
 
-        private void OnPlayerError(SwingPlaybackView view, string message)
+        private void OnPlayerError(SwingPlaybackTrack track, string message)
         {
-            view.Error = message;
-            Error?.Invoke($"{view.RoleName}: {message}");
-            if (!view.Prepared)
+            foreach (var v in track.Views) v.Error = message;
+            string who = track.Camera.stitched ? Path.GetFileName(track.Path) : track.Camera.RoleName;
+            Error?.Invoke($"{who}: {message}");
+            if (!track.Prepared)
             {
                 // Never going to play: drop it so the others can.
-                _views.Remove(view);
-                if (view.Player != null) Destroy(view.Player.gameObject);
-                if (view.Texture != null)
-                {
-                    view.Texture.Release();
-                    Destroy(view.Texture);
-                }
+                _tracks.Remove(track);
+                foreach (var v in track.Views) _views.Remove(v);
+                DestroyTrack(track);
                 CheckReady();
             }
         }
 
         private void CheckReady()
         {
-            foreach (var v in _views)
+            foreach (var t in _tracks)
             {
-                if (!v.Prepared) return;
+                if (!t.Prepared) return;
             }
             IsReady = _views.Count > 0;
             if (IsReady && !_readyRaised)
@@ -242,7 +292,7 @@ namespace Lulu.UvcCamera.Samples.GolfSwing
                     if (Loop)
                     {
                         _time = 0;
-                        foreach (var v in _views) v.LastSeekTarget = double.NaN;
+                        foreach (var t in _tracks) t.LastSeekTarget = double.NaN;
                     }
                     else
                     {
@@ -253,50 +303,65 @@ namespace Lulu.UvcCamera.Samples.GolfSwing
             }
             bool native = _playing && _speed >= NativeSpeedThreshold;
             float now = UnityEngine.Time.unscaledTime;
-            foreach (var v in _views) Follow(v, native, now);
+            foreach (var t in _tracks)
+            {
+                Follow(t, native, now);
+                CopyCells(t);
+            }
+        }
+
+        // A stitched file: each camera's cell of the decoded frame into its own texture.
+        private static void CopyCells(SwingPlaybackTrack t)
+        {
+            foreach (var v in t.Views)
+            {
+                if (v.Texture == t.Texture) continue;
+                var cell = UvcGrid.CellUvRect(v.Camera.cell);
+                Graphics.Blit(t.Texture, v.Texture, cell.size, cell.position);
+            }
         }
 
         // Moves one player to the timeline: playing natively, or paused and seeked.
-        private void Follow(SwingPlaybackView v, bool native, float now)
+        private void Follow(SwingPlaybackTrack t, bool native, float now)
         {
-            var vp = v.Player;
-            if (v.Seeking && now - v.SeekStartedAt > SeekTimeout) v.Seeking = false;  // no callback came
-            double frame = 1.0 / Math.Max(1, v.Camera.fps);
-            double local = _time - v.Offset;
-            double last = Math.Max(0, v.Length - frame);
-            bool outside = local < 0 || local > last;  // before this camera's first or after its last frame
+            var vp = t.Player;
+            if (t.Seeking && now - t.SeekStartedAt > SeekTimeout) t.Seeking = false;  // no callback came
+            double frame = 1.0 / Math.Max(1, t.Camera.fps);
+            double local = _time - t.Offset;
+            double last = Math.Max(0, t.Length - frame);
+            bool outside = local < 0 || local > last;  // before the file's first or after its last frame
             double target = Math.Max(0, Math.Min(last, local));
 
             if (native && !outside)
             {
                 if (Math.Abs(vp.playbackSpeed - _speed) > 0.001f) vp.playbackSpeed = _speed;
-                bool forced = double.IsNaN(v.LastSeekTarget);
+                bool forced = double.IsNaN(t.LastSeekTarget);
                 if (!vp.isPlaying)
                 {
-                    SeekTo(v, target, now);
+                    SeekTo(t, target, now);
                     vp.Play();
                 }
-                else if (!v.Seeking && (forced || Math.Abs(vp.time - target) > 2 * frame))
+                else if (!t.Seeking && (forced || Math.Abs(vp.time - target) > 2 * frame))
                 {
-                    SeekTo(v, target, now);
+                    SeekTo(t, target, now);
                 }
                 return;
             }
 
             if (vp.isPlaying) vp.Pause();
-            if (v.Seeking) return;
-            if (double.IsNaN(v.LastSeekTarget) || Math.Abs(v.LastSeekTarget - target) >= frame / 2)
+            if (t.Seeking) return;
+            if (double.IsNaN(t.LastSeekTarget) || Math.Abs(t.LastSeekTarget - target) >= frame / 2)
             {
-                SeekTo(v, target, now);
+                SeekTo(t, target, now);
             }
         }
 
-        private static void SeekTo(SwingPlaybackView v, double target, float now)
+        private static void SeekTo(SwingPlaybackTrack t, double target, float now)
         {
-            v.Player.time = target;
-            v.LastSeekTarget = target;
-            v.Seeking = true;
-            v.SeekStartedAt = now;
+            t.Player.time = target;
+            t.LastSeekTarget = target;
+            t.Seeking = true;
+            t.SeekStartedAt = now;
         }
 
         private void OnDestroy() => Unload();

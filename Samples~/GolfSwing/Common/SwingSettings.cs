@@ -77,6 +77,13 @@ namespace Lulu.UvcCamera.Samples.GolfSwing
         /// <summary>Seconds recorded after the impact.</summary>
         public float postImpactSeconds = 1f;
         public int bitrateMbps = 12;
+        /// <summary>
+        /// False (the default): every camera goes into one video, each at half size in a 2x2
+        /// grid, so one encoder records the swing (<see cref="UvcClipRecorder.StartGrid"/>).
+        /// True: one full-size video per camera, one encoder each. The grid needs every camera
+        /// at the same size (a multiple of 4); otherwise the swing is saved per camera anyway.
+        /// </summary>
+        public bool separateFilesPerCamera;
         /// <summary>Open the replay of a swing as soon as it is saved.</summary>
         public bool autoReplay = true;
         public float defaultReplaySpeed = 0.5f;

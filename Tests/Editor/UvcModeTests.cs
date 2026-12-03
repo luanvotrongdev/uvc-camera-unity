@@ -52,7 +52,15 @@ namespace Lulu.UvcCamera.Tests.Editor
             Assert.AreEqual(20, (int)Marshal.OffsetOf<Native.UvcResourceCountsNative>("encoders"));  // API version 6
             Assert.AreEqual(32, Marshal.SizeOf<Native.UvcEncoderParamsNative>());
             Assert.AreEqual(16, (int)Marshal.OffsetOf<Native.UvcEncoderParamsNative>("bitrateKbps"));
-            Assert.AreEqual(24, (int)Marshal.OffsetOf<Native.UvcEncoderParamsNative>("reserved"));
+            Assert.AreEqual(24, (int)Marshal.OffsetOf<Native.UvcEncoderParamsNative>("flags"));  // API version 7
+            Assert.AreEqual(28, (int)Marshal.OffsetOf<Native.UvcEncoderParamsNative>("maxSpeedPercent"));
+            Assert.AreEqual(288, Marshal.SizeOf<Native.UvcEncoderInfoNative>());
+            Assert.AreEqual(8, (int)Marshal.OffsetOf<Native.UvcEncoderInfoNative>("adapterLuid"));
+            Assert.AreEqual(16, (int)Marshal.OffsetOf<Native.UvcEncoderInfoNative>("name"));
+            Assert.AreEqual(272, (int)Marshal.OffsetOf<Native.UvcEncoderInfoNative>("reserved"));
+            Assert.AreEqual(16, Marshal.SizeOf<Native.UvcGridTileNative>());
+            Assert.AreEqual(8, (int)Marshal.OffsetOf<Native.UvcGridTileNative>("byteCount"));
+            Assert.AreEqual(12, (int)Marshal.OffsetOf<Native.UvcGridTileNative>("reserved"));
         }
     }
 }

@@ -4,6 +4,88 @@ using Lulu.UvcCamera.Native;
 
 namespace Lulu.UvcCamera
 {
+    /// <summary>Encoder options (<see cref="UvcClipWriterSettings.Flags"/>).</summary>
+    [Flags]
+    public enum UvcEncoderFlags
+    {
+        /// <summary>Hardware encoder when the PC has one, else the Windows software encoder.</summary>
+        None = 0,
+        /// <summary>Always the Windows software H.264 encoder: no GPU or display driver path,
+        /// more CPU. iOS ignores it.</summary>
+        SoftwareOnly = UvcNative.EncoderFlagSoftwareOnly,
+        /// <summary>Creating and tearing down the encoder is serialised with every other writer
+        /// that has this flag, so several cameras do not start GPU encoder sessions at the
+        /// same instant.</summary>
+        SerialOpen = UvcNative.EncoderFlagSerialOpen,
+    }
+
+    /// <summary>The encoder a <see cref="UvcClipWriter"/> uses (<see cref="UvcClipWriter.Encoder"/>).</summary>
+    public readonly struct UvcEncoderInfo
+    {
+        internal unsafe UvcEncoderInfo(UvcEncoderInfoNative n)  // a copy: its buffer is fixed
+        {
+            IsHardware = n.isHardware != 0;
+            VendorId = n.vendorId;
+            AdapterLuid = n.adapterLuid;
+            Name = UvcText.FromFixed(n.name, 128);
+        }
+
+        /// <summary>True for a GPU encoder (NVENC, Quick Sync, AMF), false for software.</summary>
+        public bool IsHardware { get; }
+        /// <summary>PCI vendor id of a hardware encoder (0x10DE NVIDIA, 0x8086 Intel, 0x1002
+        /// AMD); 0 if unknown or software.</summary>
+        public int VendorId { get; }
+        /// <summary>LUID of the GPU adapter it runs on (LowPart in the low 32 bits); 0 if
+        /// unknown or software.</summary>
+        public long AdapterLuid { get; }
+        /// <summary>The encoder's name, e.g. "NVIDIA H.264 Encoder MFT".</summary>
+        public string Name { get; }
+
+        public override string ToString() => IsHardware
+            ? $"{Name} (hardware, vendor 0x{VendorId:X4}, adapter 0x{AdapterLuid:X})"
+            : $"{Name} (software)";
+    }
+
+    /// <summary>
+    /// One camera's frame for <see cref="UvcClipWriter.WriteGrid"/>: tightly packed NV12 of the
+    /// writer's size. A default tile (no data) is a black cell.
+    /// </summary>
+    public readonly struct UvcGridTile
+    {
+        public UvcGridTile(IntPtr data, int byteCount)
+        {
+            Data = data;
+            ByteCount = byteCount;
+        }
+
+        public IntPtr Data { get; }
+        public int ByteCount { get; }
+    }
+
+    /// <summary>The 2x2 layout of <see cref="UvcClipWriter.WriteGrid"/>.</summary>
+    public static class UvcGrid
+    {
+        /// <summary>Cells in the grid: tile i goes to cell i (0 top-left, 1 top-right,
+        /// 2 bottom-left, 3 bottom-right).</summary>
+        public const int MaxCells = UvcNative.GridMaxTiles;
+
+        /// <summary>
+        /// Where cell <paramref name="cell"/> lies in a texture of the grid video, in UV
+        /// coordinates with v up (Unity's convention): for example as a RawImage.uvRect to show
+        /// one camera of a stitched clip.
+        /// </summary>
+        public static UnityEngine.Rect CellUvRect(int cell)
+        {
+            if (cell < 0 || cell >= MaxCells) throw new ArgumentOutOfRangeException(nameof(cell));
+            return new UnityEngine.Rect((cell % 2) * 0.5f, cell / 2 == 0 ? 0.5f : 0f, 0.5f, 0.5f);
+        }
+
+        /// <summary>A grid of width × height needs both to be multiples of 4 (whole NV12
+        /// chroma pairs in every half-size cell).</summary>
+        public static bool SizeOk(int width, int height) =>
+            width > 0 && height > 0 && width % 4 == 0 && height % 4 == 0;
+    }
+
     /// <summary>Settings for <see cref="UvcClipWriter.Open"/>.</summary>
     public struct UvcClipWriterSettings
     {
@@ -19,6 +101,17 @@ namespace Lulu.UvcCamera
         /// <summary>Frames between key frames; 0 = default (15). Short intervals keep seeking
         /// and frame stepping in a video player cheap.</summary>
         public int KeyframeInterval;
+        /// <summary>Encoder options; None = hardware when present.</summary>
+        public UvcEncoderFlags Flags;
+        /// <summary>
+        /// Feeds frames to the encoder at most this many percent of real time, measured from the
+        /// file's first frame: 150 = 1.5x. 0 = as fast as the encoder takes them; else 100 to
+        /// 10000. Spreads the load of encoding a pre-roll from memory over time; a clip of
+        /// pre + post seconds then takes about (pre + post) × 100 / MaxSpeedPercent seconds to
+        /// finish instead of about post seconds. <see cref="UvcClipWriter.Write(in UvcFrame)"/>
+        /// blocks longer while it waits.
+        /// </summary>
+        public int MaxSpeedPercent;
 
         public static UvcClipWriterSettings For(UvcFormatInfo format, int fps) => new UvcClipWriterSettings
         {
@@ -41,18 +134,20 @@ namespace Lulu.UvcCamera
     {
         private long _handle;  // 0 once disposed
 
-        private UvcClipWriter(string path, ulong handle, in UvcClipWriterSettings settings)
+        private UvcClipWriter(string path, ulong handle, in UvcClipWriterSettings settings, in UvcEncoderInfo encoder)
         {
             Path = path;
             _handle = (long)handle;
             Settings = settings;
+            Encoder = encoder;
             FrameBytes = settings.Width * settings.Height * 3 / 2;
         }
 
         /// <summary>
         /// Creates (or overwrites) the MP4 at <paramref name="path"/>. Throws
-        /// <see cref="UvcException"/> on failure (bad settings, a path that cannot be written,
-        /// no H.264 encoder, or more than 8 encoders open at once).
+        /// <see cref="UvcException"/> on failure (bad settings such as a MaxSpeedPercent
+        /// below 100, a path that cannot be written, no H.264 encoder, or more than 8
+        /// encoders open at once).
         /// </summary>
         public static UvcClipWriter Open(string path, in UvcClipWriterSettings settings)
         {
@@ -65,14 +160,22 @@ namespace Lulu.UvcCamera
                 fpsDenominator = settings.FpsDenominator,
                 bitrateKbps = settings.BitrateKbps,
                 keyframeInterval = settings.KeyframeInterval,
+                flags = (int)settings.Flags,
+                maxSpeedPercent = settings.MaxSpeedPercent,
             };
             int hr = UvcNative.UvcCam_EncoderOpen(path, in p, out ulong handle);
             if (UvcResult.Failed(hr)) throw new UvcException("EncoderOpen", hr);
-            return new UvcClipWriter(path, handle, settings);
+            var info = default(UvcEncoderInfo);
+            if (!UvcResult.Failed(UvcNative.UvcCam_EncoderGetInfo(handle, out var n))) info = new UvcEncoderInfo(n);
+            return new UvcClipWriter(path, handle, settings, info);
         }
 
         public string Path { get; }
         public UvcClipWriterSettings Settings { get; }
+
+        /// <summary>The encoder chosen when the file was opened. Log it with each clip: it
+        /// tells which GPU (or the CPU) did the work.</summary>
+        public UvcEncoderInfo Encoder { get; }
 
         /// <summary>Bytes of one NV12 frame: width × height × 3 / 2.</summary>
         public int FrameBytes { get; }
@@ -101,6 +204,32 @@ namespace Lulu.UvcCamera
             if (data == IntPtr.Zero) throw new ArgumentNullException(nameof(data));
             int hr = UvcNative.UvcCam_EncoderWriteNv12(Handle, (byte*)data, byteCount, qpcTimestamp);
             if (UvcResult.Failed(hr)) throw new UvcException("EncoderWriteNv12", hr);
+            Interlocked.Increment(ref _framesWritten);
+        }
+
+        /// <summary>
+        /// Writes one stitched frame: up to four camera frames, each scaled to half size into
+        /// a 2x2 grid of the writer's size (tile i in cell i, see <see cref="UvcGrid"/>), and
+        /// a missing or empty tile black. Each tile is a tightly packed NV12 frame of the
+        /// writer's own width and height, so one encoder records every camera at the cost of
+        /// one. Width and height must be multiples of 4. The data is copied before this
+        /// returns; the timestamp rules are those of <see cref="Write(IntPtr, int, long)"/>.
+        /// </summary>
+        public void WriteGrid(ReadOnlySpan<UvcGridTile> tiles, long qpcTimestamp)
+        {
+            if (tiles.Length < 1 || tiles.Length > UvcGrid.MaxCells)
+            {
+                throw new ArgumentOutOfRangeException(nameof(tiles), "1 to 4 tiles");
+            }
+            var native = stackalloc UvcGridTileNative[UvcGrid.MaxCells];
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                native[i].data = (byte*)tiles[i].Data;
+                native[i].byteCount = tiles[i].Data == IntPtr.Zero ? 0 : tiles[i].ByteCount;
+                native[i].reserved = 0;
+            }
+            int hr = UvcNative.UvcCam_EncoderWriteNv12Grid(Handle, native, tiles.Length, qpcTimestamp);
+            if (UvcResult.Failed(hr)) throw new UvcException("EncoderWriteNv12Grid", hr);
             Interlocked.Increment(ref _framesWritten);
         }
 

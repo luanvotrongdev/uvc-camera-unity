@@ -222,6 +222,21 @@ namespace Lulu.UvcCamera
             }
         }
 
+        // The capture time of sequence `next` if it was written; changes nothing.
+        internal bool TryPeek(long next, out long qpcTimestamp)
+        {
+            lock (_lock)
+            {
+                if (next >= _written)
+                {
+                    qpcTimestamp = 0;
+                    return false;
+                }
+                qpcTimestamp = _qpc[(int)(next % Capacity)];
+                return true;
+            }
+        }
+
         internal void Unpin()
         {
             lock (_lock)
@@ -283,6 +298,16 @@ namespace Lulu.UvcCamera
         {
             if (_ring == null) throw new ObjectDisposedException(nameof(UvcFrameRingReader));
             return _ring.TryRead(ref _next, out frame);
+        }
+
+        /// <summary>
+        /// Capture time of the frame the next <see cref="TryRead"/> would return, or false if
+        /// it is not written yet. Releases nothing: the frame from the last TryRead stays valid.
+        /// </summary>
+        public bool TryPeekTimestamp(out long qpcTimestamp)
+        {
+            if (_ring == null) throw new ObjectDisposedException(nameof(UvcFrameRingReader));
+            return _ring.TryPeek(_next, out qpcTimestamp);
         }
 
         public void Dispose()

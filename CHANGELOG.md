@@ -7,7 +7,7 @@ is listed with each release.
 
 ## [1.1.0] - Unreleased
 
-Native API version 6 (unchanged).
+Native API version 7.
 
 ### Breaking
 
@@ -16,6 +16,24 @@ Native API version 6 (unchanged).
   neither the C# bindings nor `UvcCamera.xcframework` / `UvcCamera.dll`. Samples imported from
   an earlier version must be imported again to get the same constraint. See the README,
   *Install*.
+
+### Recording
+
+- Encoder options, for PCs where Wi-Fi, Bluetooth or the displays falter when a clip is
+  recorded (`docs/encoder-trigger-disruption.md`): `UvcClipWriterSettings.Flags`
+  (`UvcEncoderFlags.SoftwareOnly` keeps the GPU out entirely, `SerialOpen` keeps cameras from
+  starting GPU encoder sessions at the same instant) and `MaxSpeedPercent` (encode a pre-roll
+  at most this fast relative to real time instead of flat out). The defaults behave as before.
+- `UvcClipWriter.Encoder` and `UvcClipFile.Encoder`: the encoder that wrote the file, its
+  vendor and GPU adapter. The DLL logs the same at INFO, and the encode speed at Finish.
+- One stitched clip, one encoder (ADR 0005): `UvcClipRecorder.StartGrid` records up to four
+  cameras into one MP4, each at half size in a 2x2 grid, paired to camera 0 by capture time;
+  `UvcClipFile.GridCameras` reports each camera. `UvcClipWriter.WriteGrid`, `UvcGridTile`,
+  `UvcGrid.CellUvRect` and `UvcFrameRingReader.TryPeekTimestamp`. Native:
+  `UvcCam_EncoderWriteNv12Grid`, `UvcGridTile`, `UVC_GRID_MAX_TILES`.
+- Native: `UvcEncoderParams.flags` and `maxSpeedPercent` (were `reserved`),
+  `UVC_ENCODER_FLAG_SOFTWARE_ONLY`, `UVC_ENCODER_FLAG_SERIAL_OPEN`, `UvcCam_EncoderGetInfo`.
+  `uvc-probe record` gains `--preroll`, `--flags` and `--max-speed`.
 
 ### iOS
 

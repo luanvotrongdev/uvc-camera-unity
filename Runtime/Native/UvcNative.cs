@@ -230,9 +230,9 @@ namespace Lulu.UvcCamera.Native
         public long poolBytes;
     }
 
-    // API version 6.
+    // API version 6; flags and maxSpeedPercent API version 7 (were reserved).
     [StructLayout(LayoutKind.Sequential)]
-    internal unsafe struct UvcEncoderParamsNative
+    internal struct UvcEncoderParamsNative
     {
         public int width;
         public int height;
@@ -240,7 +240,28 @@ namespace Lulu.UvcCamera.Native
         public int fpsDenominator;
         public int bitrateKbps;
         public int keyframeInterval;
-        public fixed int reserved[2];
+        public int flags;
+        public int maxSpeedPercent;
+    }
+
+    // API version 7.
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    internal unsafe struct UvcEncoderInfoNative
+    {
+        public int isHardware;
+        public int vendorId;
+        public long adapterLuid;
+        public fixed char name[128];
+        public fixed int reserved[4];
+    }
+
+    // API version 7: one camera's frame for UvcCam_EncoderWriteNv12Grid.
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct UvcGridTileNative
+    {
+        public byte* data;  // NULL = a black cell
+        public int byteCount;
+        public int reserved;
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -255,7 +276,7 @@ namespace Lulu.UvcCamera.Native
 
     internal static unsafe class UvcNative
     {
-        public const int ApiVersion = 6;
+        public const int ApiVersion = 7;
 #if UNITY_IOS && !UNITY_EDITOR
         private const string Dll = "__Internal";  // linked into the app
 #else
@@ -354,5 +375,17 @@ namespace Lulu.UvcCamera.Native
 
         [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
         public static extern int UvcCam_EncoderClose(ulong handle);
+
+        // API version 7.
+        public const int EncoderFlagSoftwareOnly = 0x1;
+        public const int EncoderFlagSerialOpen = 0x2;
+
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int UvcCam_EncoderGetInfo(ulong handle, out UvcEncoderInfoNative info);
+
+        public const int GridMaxTiles = 4;
+
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int UvcCam_EncoderWriteNv12Grid(ulong handle, UvcGridTileNative* tiles, int count, long qpcTimestamp);
     }
 }

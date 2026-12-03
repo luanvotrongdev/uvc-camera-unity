@@ -24,7 +24,9 @@ namespace Lulu.UvcCamera.Samples.GolfSwing
     /// <see cref="MarkImpact()"/> when it happens (the sample's button), or
     /// <see cref="MarkImpact(long)"/> with the sensor's time on the <see cref="UvcClock"/>
     /// (a launch monitor such as GTRAK). The swing is saved to
-    /// <c>saveFolder/yyyyMMdd-HHmmss/</c>: one MP4 per camera, a thumbnail and swing.json.
+    /// <c>saveFolder/yyyyMMdd-HHmmss/</c>: swing.mp4 with every camera in a 2x2 grid (one
+    /// encoder; see <see cref="SwingSettings.separateFilesPerCamera"/>), a thumbnail and
+    /// swing.json.
     /// Main thread only.
     /// </summary>
     public sealed class SwingRecorder : MonoBehaviour
@@ -106,29 +108,41 @@ namespace Lulu.UvcCamera.Samples.GolfSwing
                 postSeconds = settings.postImpactSeconds,
             };
             var sources = new List<UvcClipSource>();
+            bool stitch = false;
+            if (!settings.separateFilesPerCamera)
+            {
+                stitch = CanStitch(feeds, out string whyNot);
+                if (!stitch) Debug.LogWarning($"[GolfSwing] saving one video per camera: {whyNot}");
+            }
             try
             {
                 var library = new SwingLibrary(settings.SaveFolderOrDefault);
                 folder = library.NewSwingFolder(DateTime.Now);
                 Directory.CreateDirectory(folder);
                 info.folder = folder;
-                foreach (var feed in feeds)
+                for (int i = 0; i < feeds.Count; i++)
                 {
+                    var feed = feeds[i];
                     var slot = feed.Slot;
                     var writer = UvcClipWriterSettings.For(feed.Format, slot.fps);
                     writer.BitrateKbps = settings.bitrateMbps * 1000;
+                    string file = stitch ? SwingClipInfo.StitchedFileName : slot.FileName;
                     sources.Add(new UvcClipSource
                     {
-                        Ring = feed.Ring, Path = Path.Combine(folder, slot.FileName), Settings = writer, Name = slot.RoleName,
+                        Ring = feed.Ring, Path = Path.Combine(folder, file), Settings = writer, Name = slot.RoleName,
                     });
                     info.cameras.Add(new SwingClipCamera
                     {
-                        role = slot.role, file = slot.FileName, deviceName = feed.Device?.Name ?? slot.deviceName,
+                        role = slot.role, file = file, deviceName = feed.Device?.Name ?? slot.deviceName,
                         width = feed.Format.Width, height = feed.Format.Height, fps = slot.fps,
-                        mirror = slot.mirror, rotation = slot.rotation,
+                        mirror = slot.mirror, rotation = slot.rotation, stitched = stitch, cell = stitch ? i : 0,
                     });
                 }
-                _recording = UvcClipRecorder.Start(sources, impactQpc, settings.preImpactSeconds, settings.postImpactSeconds);
+                // Stitched: camera 0 sets the clip's frames and its rate; one encoder for all.
+                _recording = stitch
+                    ? UvcClipRecorder.StartGrid(sources, sources[0].Path, sources[0].Settings, impactQpc,
+                                                settings.preImpactSeconds, settings.postImpactSeconds)
+                    : UvcClipRecorder.Start(sources, impactQpc, settings.preImpactSeconds, settings.postImpactSeconds);
             }
             catch (Exception e)
             {
@@ -141,6 +155,33 @@ namespace Lulu.UvcCamera.Samples.GolfSwing
             _endQpc = impactQpc + UvcClock.FromSeconds(settings.postImpactSeconds);
             SaveThumbnail(feeds, info);
             SetState(SwingRecorderState.Capturing);
+            return true;
+        }
+
+        // The grid needs at most four cameras, all of one size that splits into whole NV12 cells.
+        private static bool CanStitch(IReadOnlyList<SwingCameraFeed> feeds, out string whyNot)
+        {
+            whyNot = null;
+            if (feeds.Count > UvcGrid.MaxCells)
+            {
+                whyNot = $"{feeds.Count} cameras; the grid holds {UvcGrid.MaxCells}";
+                return false;
+            }
+            var first = feeds[0].Format;
+            foreach (var feed in feeds)
+            {
+                if (feed.Format.Width != first.Width || feed.Format.Height != first.Height)
+                {
+                    whyNot = $"the cameras run at different sizes ({first.Width}x{first.Height} and " +
+                             $"{feed.Format.Width}x{feed.Format.Height})";
+                    return false;
+                }
+            }
+            if (!UvcGrid.SizeOk(first.Width, first.Height))
+            {
+                whyNot = $"{first.Width}x{first.Height} is not a multiple of 4";
+                return false;
+            }
             return true;
         }
 
@@ -166,16 +207,35 @@ namespace Lulu.UvcCamera.Samples.GolfSwing
 
         private void Complete(SwingClipInfo info, UvcClipResult result)
         {
-            for (int i = 0; i < result.Files.Count; i++)
+            for (int i = 0; i < info.cameras.Count; i++)
             {
-                var f = result.Files[i];
                 var cam = info.cameras[i];
-                cam.frames = f.Frames;
-                cam.frameIdGaps = f.FrameIdGaps;
+                var f = cam.stitched ? result.Files[0] : result.Files[i];
+                if (cam.stitched)
+                {
+                    // One file; the grid's per-camera report says what each cell holds.
+                    var grid = f.GridCameras != null && i < f.GridCameras.Count ? f.GridCameras[i] : null;
+                    cam.frames = grid == null || !f.Succeeded ? 0 : grid.Frames + grid.Repeated;
+                    cam.frameIdGaps = grid?.FrameIdGaps ?? 0;
+                    if (grid != null && grid.Black > 0)
+                    {
+                        Debug.LogWarning($"[GolfSwing] {cam.RoleName}: black in {grid.Black} of {f.Frames} frames " +
+                                         "(no frame near camera 0's)");
+                    }
+                }
+                else
+                {
+                    cam.frames = f.Frames;
+                    cam.frameIdGaps = f.FrameIdGaps;
+                }
                 cam.firstFrameOffsetSeconds = f.FirstFrameOffsetSeconds;
                 cam.lastFrameOffsetSeconds = f.LastFrameOffsetSeconds;
                 cam.truncated = f.Truncated;
-                if (!f.Succeeded) Debug.LogWarning($"[GolfSwing] {f.Name}: {f.Error}");
+                if (!f.Succeeded && (!cam.stitched || i == 0)) Debug.LogWarning($"[GolfSwing] {f.Name}: {f.Error}");
+            }
+            if (result.Files.Count > 0 && result.Files[0].Encoder.Name != null)
+            {
+                Debug.Log($"[GolfSwing] encoder: {result.Files[0].Encoder}");
             }
             info.cameras.RemoveAll(c => c.frames == 0 || !File.Exists(info.PathOf(c)));
 

@@ -24,20 +24,30 @@ namespace Lulu.UvcCamera.Samples.GolfSwing
         public bool truncated;
         public bool mirror;
         public int rotation;
+        /// <summary>True if <see cref="file"/> is the swing's stitched video (shared by every
+        /// camera) and this camera is its cell <see cref="cell"/> (<see cref="UvcGrid.CellUvRect"/>).
+        /// <see cref="width"/> and <see cref="height"/> are then the video's size; the camera's
+        /// picture is half of each.</summary>
+        public bool stitched;
+        public int cell;
 
         public string RoleName => SwingSettings.RoleName(role);
     }
 
     /// <summary>
-    /// A saved swing: a folder with one MP4 per camera, a thumbnail, and this record as
-    /// swing.json. The timeline starts <see cref="preSeconds"/> before the impact.
+    /// A saved swing: a folder with one stitched MP4 of every camera (or, version 1 and
+    /// <see cref="SwingSettings.separateFilesPerCamera"/>, one MP4 per camera), a thumbnail,
+    /// and this record as swing.json. The timeline starts <see cref="preSeconds"/> before the
+    /// impact.
     /// </summary>
     [Serializable]
     public sealed class SwingClipInfo
     {
         public const string FileName = "swing.json";
+        /// <summary>The stitched video's file name.</summary>
+        public const string StitchedFileName = "swing.mp4";
 
-        public int version = 1;
+        public int version = 2;
         /// <summary>Local time of the impact, ISO 8601.</summary>
         public string recordedAt = "";
         public double preSeconds;

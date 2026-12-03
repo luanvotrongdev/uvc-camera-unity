@@ -156,12 +156,25 @@ GPU has one). Everything here is safe from the threads stated.
   impact − pre .. impact + post of every ring on a worker thread per camera, following the
   cameras through the post-roll. Poll `IsDone`, then read `Result.Files` (path, frame count,
   gaps, and `FirstFrameOffsetSeconds` to line the files up on one timeline).
+- **One stitched clip:** `UvcClipRecorder.StartGrid(cameras, path, settings, impactQpc,
+  preSeconds, postSeconds)` records up to four cameras into one MP4 with one encoder: each
+  camera at half size in a 2x2 grid of `settings`' size (a multiple of 4; every ring holds
+  frames of that size). Camera 0 sets the frames and their times; the other cells show the
+  frame captured nearest to it, or black. `Result.Files[0].GridCameras` reports each camera
+  (frames, repeats, black cells, offset from camera 0). Show one camera of the clip with
+  `UvcGrid.CellUvRect(cell)` (for example as a `RawImage.uvRect`). By hand:
+  `UvcClipWriter.WriteGrid(tiles, qpc)`.
 - **Mark the event on the frame clock:** `UvcClock.Now` is QueryPerformanceCounter, the
   clock of `UvcFrame.QpcTimestamp`. For a sensor such as GTRAK, call
   `UvcClock.Now - UvcClock.FromSeconds(sensorLatency)` when it reports. (Do not use
   `Stopwatch.GetTimestamp`: under Unity's Mono it counts from another origin.)
 - **One file by hand:** `UvcClipWriter.Open(path, settings)`, `Write(frame)` from a worker
   thread, `Finish()`. Disposing without Finish deletes the partial file.
+- **Encoder options:** `UvcClipWriterSettings.Flags` (`UvcEncoderFlags.SoftwareOnly`,
+  `SerialOpen`) and `MaxSpeedPercent` (0 = flat out; 150 = at most 1.5x real time) control
+  what a trigger does to the GPU. Use them when Wi-Fi, Bluetooth or the displays falter as a
+  clip is recorded. `UvcClipWriter.Encoder` and `UvcClipFile.Encoder` tell which encoder (and
+  which GPU) did the work; log it with each clip.
 - **Sample:** *Golf Swing Studio* (Package Manager > Samples) puts it all together: live
   view, an impact button, synced multi-camera replay with slow motion and frame stepping,
   and a setup screen, in a UI Toolkit scene and a uGUI scene. See its README.
